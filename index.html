@@ -1,0 +1,1580 @@
+<!DOCTYPE html>
+<html lang="it" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>HypeList — Trova l'evento, dividi il tavolo, salta la fila.</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Google Fonts: Plus Jakarta Sans, Syne & JetBrains Mono -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Syne:wght@700;800&display=swap" rel="stylesheet">
+    
+    <!-- Phosphor Icons -->
+    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['"Plus Jakarta Sans"', 'sans-serif'],
+                        display: ['"Syne"', 'sans-serif'],
+                        mono: ['"JetBrains Mono"', 'monospace'],
+                    },
+                    colors: {
+                        obsidian: '#06070B',
+                        surface: '#0E1018',
+                        electric: '#8B5CF6',
+                        ice: '#00F5D4',
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        body {
+            background-color: #06070B;
+            color: #F8FAFC;
+            overflow-x: hidden;
+        }
+
+        /* Glassmorphism Panels */
+        .glass-panel {
+            background: rgba(14, 16, 24, 0.78);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+        }
+
+        .glass-card {
+            background: linear-gradient(165deg, rgba(22, 25, 38, 0.85) 0%, rgba(11, 13, 20, 0.92) 100%);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.3s ease, box-shadow 0.3s ease;
+        }
+
+        .glass-card:hover {
+            transform: translateY(-6px);
+            border-color: rgba(139, 92, 246, 0.5);
+            box-shadow: 0 20px 40px -15px rgba(139, 92, 246, 0.25), 0 0 20px -5px rgba(0, 245, 212, 0.15);
+        }
+
+        /* Live Equalizer Bars in Navbar Logo */
+        @keyframes eqBounce {
+            0%, 100% { height: 6px; }
+            50% { height: 18px; }
+        }
+        .eq-bar {
+            width: 3px;
+            border-radius: 999px;
+            animation: eqBounce 0.9s ease-in-out infinite;
+        }
+        .eq-bar:nth-child(2) { animation-delay: 0.2s; }
+        .eq-bar:nth-child(3) { animation-delay: 0.4s; }
+        .eq-bar:nth-child(4) { animation-delay: 0.15s; }
+
+        /* Scanner Laser Beam */
+        @keyframes scanLine {
+            0%, 100% { top: 8%; }
+            50% { top: 88%; }
+        }
+        .scanner-laser {
+            position: absolute;
+            left: 6%;
+            right: 6%;
+            height: 2px;
+            background: linear-gradient(90deg, transparent, #00F5D4, #8B5CF6, #00F5D4, transparent);
+            box-shadow: 0 0 12px #00F5D4, 0 0 24px #8B5CF6;
+            animation: scanLine 2.1s ease-in-out infinite;
+        }
+
+        /* Ticket Perforation Cutouts */
+        .ticket-cutout-left, .ticket-cutout-right {
+            position: absolute;
+            width: 22px;
+            height: 22px;
+            background-color: #06070B;
+            border-radius: 9999px;
+            top: 50%;
+            transform: translateY(-50%);
+            z-index: 10;
+        }
+        .ticket-cutout-left { left: -12px; border-right: 1px solid rgba(255,255,255,0.1); }
+        .ticket-cutout-right { right: -12px; border-left: 1px solid rgba(255,255,255,0.1); }
+
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar { width: 7px; height: 7px; }
+        ::-webkit-scrollbar-track { background: #06070B; }
+        ::-webkit-scrollbar-thumb { background: #1E2235; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #8B5CF6; }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col relative selection:bg-electric selection:text-white">
+
+    <!-- ===================================================================== -->
+    <!-- BACKGROUND ANIMATED VOLUMETRIC LASERS CANVAS                          -->
+    <!-- ===================================================================== -->
+    <canvas id="laserCanvas" class="fixed inset-0 w-full h-full pointer-events-none z-0"></canvas>
+
+    <!-- ===================================================================== -->
+    <!-- 1. TOP GLASSMORPHISM NAVBAR                                           -->
+    <!-- ===================================================================== -->
+    <header class="sticky top-0 z-40 glass-panel border-b border-white/10">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5 flex flex-wrap items-center justify-between gap-4">
+            
+            <!-- Brand Logo + Animated Equalizer -->
+            <button onclick="switchMainTab('esplora')" class="flex items-center gap-3.5 text-left group focus:outline-none">
+                <div class="w-11 h-11 rounded-2xl bg-gradient-to-br from-electric to-ice p-[1.5px] shadow-lg shadow-electric/25 group-hover:scale-105 transition-transform">
+                    <div class="w-full h-full bg-obsidian rounded-[14px] flex items-center justify-center relative overflow-hidden">
+                        <i class="ph-fill ph-lightning text-2xl text-transparent bg-clip-text bg-gradient-to-tr from-ice to-electric"></i>
+                    </div>
+                </div>
+                <div>
+                    <div class="flex items-center gap-2.5">
+                        <span class="font-display font-extrabold text-2xl tracking-tight text-white">Hype<span class="text-transparent bg-clip-text bg-gradient-to-r from-electric to-ice">List</span></span>
+                        <!-- Animated Soundwave Equalizer -->
+                        <div class="flex items-end gap-[2.5px] h-5 pb-0.5" aria-hidden="true">
+                            <span class="eq-bar bg-ice"></span>
+                            <span class="eq-bar bg-electric"></span>
+                            <span class="eq-bar bg-ice"></span>
+                            <span class="eq-bar bg-electric"></span>
+                        </div>
+                    </div>
+                    <p class="text-[11px] text-slate-400 hidden sm:block">Trova l'evento, dividi il tavolo, salta la fila.</p>
+                </div>
+            </button>
+
+            <!-- 4 Main Navigation Tabs -->
+            <nav aria-label="Navigazione principale" class="flex items-center gap-1.5 sm:gap-2 overflow-x-auto max-w-full py-1">
+                <button onclick="switchMainTab('esplora')" id="tab-btn-esplora" class="px-3.5 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-gradient-to-r from-electric to-purple-600 text-white shadow-lg shadow-electric/30 transition whitespace-nowrap flex items-center gap-2">
+                    <i class="ph-bold ph-compass text-base"></i> Esplora Serate
+                </button>
+                <button onclick="switchMainTab('pass')" id="tab-btn-pass" class="px-3.5 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold text-slate-300 hover:text-white hover:bg-white/5 transition whitespace-nowrap flex items-center gap-2">
+                    <i class="ph-bold ph-ticket text-base text-ice"></i> I Miei Pass
+                    <span id="walletBadgeCount" class="px-2 py-0.5 text-[11px] font-mono font-bold rounded-full bg-ice/20 text-ice border border-ice/40">1</span>
+                </button>
+                <button onclick="switchMainTab('pr')" id="tab-btn-pr" class="px-3.5 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold text-slate-300 hover:text-white hover:bg-white/5 transition whitespace-nowrap flex items-center gap-2">
+                    <i class="ph-bold ph-chart-line-up text-base text-electric"></i> Area PR
+                </button>
+                <button onclick="switchMainTab('scanner')" id="tab-btn-scanner" class="px-3.5 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold text-slate-300 hover:text-white hover:bg-white/5 transition whitespace-nowrap flex items-center gap-2">
+                    <i class="ph-bold ph-qr-code text-base text-amber-400"></i> Locale & Scanner
+                </button>
+            </nav>
+
+        </div>
+    </header>
+
+    <!-- ===================================================================== -->
+    <!-- MAIN CONTENT WRAPPER                                                  -->
+    <!-- ===================================================================== -->
+    <main class="relative z-10 flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8">
+
+        <!-- ================================================================= -->
+        <!-- TAB 1: ESPLORA SERATE (CLUBBER VIEW)                              -->
+        <!-- ================================================================= -->
+        <section id="view-esplora" class="space-y-8">
+            
+            <!-- Impactful Hero Banner with Quick Live Stats -->
+            <div class="glass-panel rounded-3xl p-6 sm:p-10 relative overflow-hidden border border-white/10">
+                <div class="absolute -right-20 -top-20 w-72 h-72 rounded-full bg-electric/20 blur-3xl pointer-events-none"></div>
+                <div class="absolute -left-20 -bottom-20 w-72 h-72 rounded-full bg-ice/15 blur-3xl pointer-events-none"></div>
+
+                <div class="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-8">
+                    <div class="max-w-2xl space-y-4">
+                        <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/5 border border-white/10 text-xs font-mono text-ice">
+                            <span class="w-2 h-2 rounded-full bg-ice animate-ping"></span>
+                            STAGIONE INVERNO 2026 / CAPODANNO 2027 LIVE
+                        </div>
+                        <h1 class="font-display text-3xl sm:text-5xl font-extrabold tracking-tight text-white leading-[1.12]">
+                            Trova l'evento, <span class="text-transparent bg-clip-text bg-gradient-to-r from-electric via-purple-400 to-ice">dividi il tavolo</span>, salta la fila.
+                        </h1>
+                        <p class="text-slate-300 text-sm sm:text-base leading-relaxed">
+                            Accedi alle liste PR ufficiali con sconto immediato o prenota il tuo tavolo VIP dividendo la spesa in tempo reale con gli amici tramite <strong class="text-white">Split Payment</strong> e QR Code dinamico anti-frode.
+                        </p>
+                    </div>
+
+                    <!-- Quick Stats Box -->
+                    <div class="grid grid-cols-3 gap-3 sm:gap-4 shrink-0">
+                        <div class="bg-obsidian/70 border border-white/10 rounded-2xl p-4 text-center">
+                            <span class="block font-display text-2xl sm:text-3xl font-extrabold text-white" id="heroEventCount">6</span>
+                            <span class="text-[11px] font-mono uppercase text-slate-400 mt-1 block">Eventi Attivi</span>
+                        </div>
+                        <div class="bg-obsidian/70 border border-white/10 rounded-2xl p-4 text-center">
+                            <span class="block font-display text-2xl sm:text-3xl font-extrabold text-ice">-€5</span>
+                            <span class="text-[11px] font-mono uppercase text-slate-400 mt-1 block">Codice MARCO10</span>
+                        </div>
+                        <div class="bg-obsidian/70 border border-white/10 rounded-2xl p-4 text-center">
+                            <span class="block font-display text-2xl sm:text-3xl font-extrabold text-electric">30s</span>
+                            <span class="text-[11px] font-mono uppercase text-slate-400 mt-1 block">QR Dinamico</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Filters & Instant Search Bar -->
+            <div class="glass-panel rounded-2xl p-4 flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-4">
+                
+                <!-- City & Genre Filter Pills -->
+                <div class="flex flex-wrap items-center gap-3">
+                    <!-- City Selector -->
+                    <div class="flex items-center bg-obsidian/80 p-1 rounded-xl border border-white/10">
+                        <button onclick="setCityFilter('Tutte')" class="city-filter-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-electric text-white transition" data-city="Tutte">Tutte</button>
+                        <button onclick="setCityFilter('Milano')" class="city-filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-white transition" data-city="Milano">Milano</button>
+                        <button onclick="setCityFilter('Bergamo')" class="city-filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-white transition" data-city="Bergamo">Bergamo</button>
+                    </div>
+
+                    <div class="hidden sm:block h-6 w-[1px] bg-white/10"></div>
+
+                    <!-- Music Genre Pills -->
+                    <div class="flex flex-wrap items-center gap-1.5">
+                        <button onclick="setGenreFilter('Tutti')" class="genre-filter-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-ice/15 text-ice border border-ice/40 transition" data-genre="Tutti">Tutti i Generi</button>
+                        <button onclick="setGenreFilter('Techno')" class="genre-filter-btn px-3 py-1.5 rounded-xl text-xs font-semibold bg-white/5 text-slate-300 border border-white/10 hover:border-white/25 transition" data-genre="Techno">Techno</button>
+                        <button onclick="setGenreFilter('House')" class="genre-filter-btn px-3 py-1.5 rounded-xl text-xs font-semibold bg-white/5 text-slate-300 border border-white/10 hover:border-white/25 transition" data-genre="House">House</button>
+                        <button onclick="setGenreFilter('Commerciale')" class="genre-filter-btn px-3 py-1.5 rounded-xl text-xs font-semibold bg-white/5 text-slate-300 border border-white/10 hover:border-white/25 transition" data-genre="Commerciale">Commerciale</button>
+                        <button onclick="setGenreFilter('Hip-Hop/Trap')" class="genre-filter-btn px-3 py-1.5 rounded-xl text-xs font-semibold bg-white/5 text-slate-300 border border-white/10 hover:border-white/25 transition" data-genre="Hip-Hop/Trap">Hip-Hop/Trap</button>
+                    </div>
+                </div>
+
+                <!-- Instant Search Input -->
+                <div class="relative min-w-[250px]">
+                    <i class="ph ph-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-base"></i>
+                    <input type="text" id="eventSearchInput" oninput="renderEventsGrid()" placeholder="Cerca locale, serata o DJ..." class="w-full pl-10 pr-4 py-2.5 rounded-xl bg-obsidian/90 border border-white/10 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-ice transition">
+                </div>
+            </div>
+
+            <!-- Events Vertical Cards Grid -->
+            <div id="eventsGridContainer" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                <!-- Populated dynamically via JS -->
+            </div>
+
+        </section>
+
+        <!-- ================================================================= -->
+        <!-- TAB 2: I MIEI PASS (DIGITAL WALLET & SPLIT TABLE TRACKER)         -->
+        <!-- ================================================================= -->
+        <section id="view-pass" class="hidden space-y-6">
+            
+            <!-- Wallet Header & 30s Anti-Fraud Security Timer -->
+            <div class="glass-panel rounded-3xl p-6 flex flex-col md:flex-row md:items-center justify-between gap-6">
+                <div>
+                    <div class="inline-flex items-center gap-2 text-xs font-mono text-ice uppercase tracking-wider mb-1">
+                        <i class="ph-fill ph-shield-check text-base"></i> PROTEZIONE ANTI-SCREENSHOT ATTIVA
+                    </div>
+                    <h2 class="font-display text-2xl sm:text-3xl font-extrabold text-white">Il Tuo Digital Wallet</h2>
+                    <p class="text-sm text-slate-400 mt-1">Mostra il QR Code dinamico all'ingresso per saltare la fila oppure gestisci le quote degli amici per sbloccare il tavolo VIP.</p>
+                </div>
+
+                <!-- Dynamic 30s QR Countdown Widget -->
+                <div class="bg-obsidian/90 border border-white/10 rounded-2xl p-4 min-w-[260px]">
+                    <div class="flex items-center justify-between text-xs font-mono mb-2">
+                        <span class="text-slate-400">QR Dinamico: rinnovo tra</span>
+                        <span id="qrTimerLabel" class="text-ice font-bold">30s</span>
+                    </div>
+                    <div class="w-full h-2 bg-white/10 rounded-full overflow-hidden">
+                        <div id="qrTimerProgress" class="h-full bg-gradient-to-r from-electric to-ice transition-all duration-1000 ease-linear" style="width: 100%;"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Generated Passes Grid -->
+            <div id="walletPassesList" class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <!-- Populated dynamically via JS -->
+            </div>
+
+        </section>
+
+        <!-- ================================================================= -->
+        <!-- TAB 3: AREA PR (PROMOTER DASHBOARD & LIVE CONVERSIONS)            -->
+        <!-- ================================================================= -->
+        <section id="view-pr" class="hidden space-y-6">
+            
+            <!-- PR Profile Header -->
+            <div class="glass-panel rounded-3xl p-6 sm:p-8 flex flex-col md:flex-row md:items-center justify-between gap-6">
+                <div class="flex items-center gap-4">
+                    <div class="w-16 h-16 rounded-2xl bg-gradient-to-br from-electric to-ice flex items-center justify-center font-display text-2xl font-extrabold text-obsidian shrink-0">
+                        MR
+                    </div>
+                    <div>
+                        <div class="flex items-center gap-2">
+                            <span class="px-2.5 py-0.5 rounded-full text-[11px] font-mono font-bold bg-electric/20 text-electric border border-electric/40">TOP PROMOTER</span>
+                            <span class="text-xs font-mono text-ice">● LOMBARDIA NETWORK</span>
+                        </div>
+                        <h2 class="font-display text-2xl sm:text-3xl font-extrabold text-white mt-1">Marco Rossi</h2>
+                        <p class="text-xs sm:text-sm text-slate-400">Tracciamento automatico ingressi in lista (€5/persona) e tavoli VIP (10% commissione).</p>
+                    </div>
+                </div>
+
+                <!-- Referral Code Copy Box -->
+                <div class="bg-obsidian/90 border border-white/10 rounded-2xl p-4 flex items-center justify-between gap-4">
+                    <div>
+                        <span class="block text-[10px] font-mono uppercase text-slate-400">CODICE REFERRAL PERSONALE</span>
+                        <span class="font-mono text-xl font-bold text-ice tracking-wider">MARCO10</span>
+                    </div>
+                    <button onclick="copyPrCode()" class="px-4 py-2.5 rounded-xl bg-electric hover:bg-purple-500 text-white text-xs font-bold transition flex items-center gap-2 shadow-lg shadow-electric/25">
+                        <i class="ph-bold ph-copy text-base"></i> Copia Codice
+                    </button>
+                </div>
+            </div>
+
+            <!-- Real-Time KPI Cards -->
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-5">
+                <div class="glass-panel rounded-2xl p-6 border-l-4 border-l-ice">
+                    <span class="text-xs font-mono uppercase text-slate-400">Ingressi Totali Lista</span>
+                    <div class="flex items-baseline justify-between mt-2">
+                        <span id="kpiPrGuests" class="font-display text-4xl font-extrabold text-white">18</span>
+                        <span class="text-xs font-mono text-ice bg-ice/10 px-2.5 py-1 rounded-lg">+€5 / ingresso</span>
+                    </div>
+                </div>
+
+                <div class="glass-panel rounded-2xl p-6 border-l-4 border-l-electric">
+                    <span class="text-xs font-mono uppercase text-slate-400">Tavoli VIP Prenotati</span>
+                    <div class="flex items-baseline justify-between mt-2">
+                        <span id="kpiPrTables" class="font-display text-4xl font-extrabold text-white">3</span>
+                        <span class="text-xs font-mono text-electric bg-electric/15 px-2.5 py-1 rounded-lg">10% sul tavolo</span>
+                    </div>
+                </div>
+
+                <div class="glass-panel rounded-2xl p-6 border-l-4 border-l-emerald-400">
+                    <span class="text-xs font-mono uppercase text-slate-400">Guadagno Maturato</span>
+                    <div class="flex items-baseline justify-between mt-2">
+                        <span id="kpiPrEarnings" class="font-display text-4xl font-extrabold text-emerald-400">€ 194,00</span>
+                        <span class="text-xs font-mono text-emerald-400 bg-emerald-400/10 px-2.5 py-1 rounded-lg">Live Sync</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Recent Conversions Table -->
+            <div class="glass-panel rounded-3xl p-6 overflow-hidden">
+                <div class="flex items-center justify-between mb-4">
+                    <div>
+                        <h3 class="font-display text-xl font-bold text-white">Ultime Conversioni Registrate</h3>
+                        <p class="text-xs text-slate-400">Prenota un biglietto o un tavolo con il codice <strong class="text-ice">MARCO10</strong> nella tab Esplora per vederlo comparire qui in tempo reale.</p>
+                    </div>
+                </div>
+
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="border-b border-white/10 text-[11px] font-mono uppercase text-slate-400">
+                                <th class="py-3 pr-4">Cliente / Gruppo</th>
+                                <th class="py-3 px-4">Evento</th>
+                                <th class="py-3 px-4">Tipologia</th>
+                                <th class="py-3 px-4">Data</th>
+                                <th class="py-3 pl-4 text-right">Commissione PR</th>
+                            </tr>
+                        </thead>
+                        <tbody id="prConversionsTable" class="divide-y divide-white/5 text-sm">
+                            <!-- Populated dynamically via JS -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+        </section>
+
+        <!-- ================================================================= -->
+        <!-- TAB 4: LOCALE & SCANNER (VENUE DASHBOARD & GATE QR TERMINAL)      -->
+        <!-- ================================================================= -->
+        <section id="view-scanner" class="hidden grid grid-cols-1 lg:grid-cols-12 gap-6">
+            
+            <!-- Left 7 Cols: Interactive Gate QR Scanner -->
+            <div class="lg:col-span-7 glass-panel rounded-3xl p-6 sm:p-8 flex flex-col justify-between space-y-6">
+                <div>
+                    <div class="flex items-center justify-between border-b border-white/10 pb-4 mb-6">
+                        <div>
+                            <span class="text-xs font-mono text-ice uppercase tracking-wider">CONTROLLO ACCESSI INGRESSO</span>
+                            <h2 class="font-display text-2xl sm:text-3xl font-extrabold text-white mt-0.5">Gate Scanner QR</h2>
+                        </div>
+                        <span class="px-3 py-1 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 font-mono text-xs font-bold">
+                            ● VARCO VIP ATTIVO
+                        </span>
+                    </div>
+
+                    <!-- Optical Scanner Frame -->
+                    <div id="scannerViewport" class="relative h-60 rounded-2xl bg-obsidian border-2 border-white/15 flex flex-col items-center justify-center p-6 overflow-hidden transition-all duration-300">
+                        <div class="scanner-laser"></div>
+
+                        <div class="w-36 h-36 rounded-2xl border border-ice/40 bg-white/[0.02] relative flex items-center justify-center">
+                            <span class="absolute top-0 left-0 w-4 h-4 border-t-2 border-l-2 border-ice rounded-tl-lg"></span>
+                            <span class="absolute top-0 right-0 w-4 h-4 border-t-2 border-r-2 border-ice rounded-tr-lg"></span>
+                            <span class="absolute bottom-0 left-0 w-4 h-4 border-b-2 border-l-2 border-ice rounded-bl-lg"></span>
+                            <span class="absolute bottom-0 right-0 w-4 h-4 border-b-2 border-r-2 border-ice rounded-br-lg"></span>
+                            <i id="scannerCenterIcon" class="ph ph-qr-code text-6xl text-slate-300"></i>
+                        </div>
+
+                        <p id="scannerStatusHint" class="font-mono text-xs text-slate-400 mt-4 text-center">
+                            Seleziona un pass dal menu o inserisci il codice per simulare la lettura ottica
+                        </p>
+                    </div>
+
+                    <!-- Pass Selection & Manual Code Input -->
+                    <div class="mt-6 space-y-4">
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <div>
+                                <label for="scannerPassSelect" class="block text-xs font-mono uppercase text-slate-400 mb-1.5">Pass nel Wallet:</label>
+                                <select id="scannerPassSelect" onchange="syncManualCodeFromSelect()" class="w-full px-3.5 py-3 rounded-xl bg-obsidian border border-white/15 text-xs sm:text-sm font-mono text-white focus:outline-none focus:border-ice">
+                                    <!-- Populated via JS -->
+                                </select>
+                            </div>
+                            <div>
+                                <label for="scannerManualCode" class="block text-xs font-mono uppercase text-slate-400 mb-1.5">Oppure Codice Manuale:</label>
+                                <input type="text" id="scannerManualCode" placeholder="es. HL-8492" class="w-full px-3.5 py-3 rounded-xl bg-obsidian border border-white/15 text-xs sm:text-sm font-mono uppercase text-white focus:outline-none focus:border-ice">
+                            </div>
+                        </div>
+
+                        <button onclick="scanQrPass()" class="w-full py-4 rounded-2xl bg-gradient-to-r from-electric to-ice text-obsidian font-display font-extrabold text-sm sm:text-base uppercase tracking-wider hover:opacity-95 transition shadow-lg shadow-electric/25 flex items-center justify-center gap-2.5">
+                            <i class="ph-bold ph-scan text-xl"></i> Scansiona QR Pass
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Giant Outcome Box -->
+                <div id="scanOutcomeBox" class="hidden rounded-2xl p-5 border-2 transition-all">
+                    <div class="flex items-start gap-4">
+                        <div id="scanOutcomeIconWrap" class="w-12 h-12 rounded-xl flex items-center justify-center shrink-0">
+                            <i id="scanOutcomeIcon" class="text-3xl"></i>
+                        </div>
+                        <div>
+                            <h4 id="scanOutcomeTitle" class="font-display text-xl font-extrabold uppercase"></h4>
+                            <p id="scanOutcomeDetails" class="text-sm mt-1 opacity-90"></p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Right 5 Cols: Create New Event Form -->
+            <div class="lg:col-span-5 glass-panel rounded-3xl p-6 sm:p-8">
+                <div class="border-b border-white/10 pb-4 mb-6">
+                    <span class="text-xs font-mono text-electric uppercase tracking-wider">PANNELLO GESTORE LOCALE</span>
+                    <h2 class="font-display text-2xl font-extrabold text-white mt-0.5">Crea Nuova Serata</h2>
+                    <p class="text-xs text-slate-400 mt-1">Pubblica subito un nuovo evento nella griglia "Esplora Serate".</p>
+                </div>
+
+                <form onsubmit="handleCreateNewEvent(event)" class="space-y-4">
+                    <div>
+                        <label class="block text-xs font-mono uppercase text-slate-400 mb-1">Titolo Serata & Locale *</label>
+                        <input type="text" id="newEvtTitle" required placeholder="es. Magazzini Generali — Neon Rave" class="w-full px-3.5 py-2.5 rounded-xl bg-obsidian border border-white/15 text-sm text-white focus:outline-none focus:border-electric">
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-xs font-mono uppercase text-slate-400 mb-1">Città *</label>
+                            <select id="newEvtCity" class="w-full px-3.5 py-2.5 rounded-xl bg-obsidian border border-white/15 text-sm text-white focus:outline-none focus:border-electric">
+                                <option value="Milano">Milano</option>
+                                <option value="Bergamo">Bergamo</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-mono uppercase text-slate-400 mb-1">Genere *</label>
+                            <select id="newEvtGenre" class="w-full px-3.5 py-2.5 rounded-xl bg-obsidian border border-white/15 text-sm text-white focus:outline-none focus:border-electric">
+                                <option value="Techno">Techno</option>
+                                <option value="House">House</option>
+                                <option value="Commerciale">Commerciale</option>
+                                <option value="Hip-Hop/Trap">Hip-Hop/Trap</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-xs font-mono uppercase text-slate-400 mb-1">Data Serata *</label>
+                            <input type="text" id="newEvtDate" required placeholder="es. Sab 16 Gen 2027" class="w-full px-3.5 py-2.5 rounded-xl bg-obsidian border border-white/15 text-sm text-white focus:outline-none focus:border-electric">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-mono uppercase text-slate-400 mb-1">Guest DJ / Note *</label>
+                            <input type="text" id="newEvtDj" required placeholder="es. Special Guest B2B" class="w-full px-3.5 py-2.5 rounded-xl bg-obsidian border border-white/15 text-sm text-white focus:outline-none focus:border-electric">
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-xs font-mono uppercase text-slate-400 mb-1">Prezzo Lista (€) *</label>
+                            <input type="number" id="newEvtListPrice" required min="5" value="20" class="w-full px-3.5 py-2.5 rounded-xl bg-obsidian border border-white/15 text-sm font-mono text-white focus:outline-none focus:border-electric">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-mono uppercase text-slate-400 mb-1">Tavolo VIP (€) *</label>
+                            <input type="number" id="newEvtTablePrice" required min="100" value="350" class="w-full px-3.5 py-2.5 rounded-xl bg-obsidian border border-white/15 text-sm font-mono text-white focus:outline-none focus:border-electric">
+                        </div>
+                    </div>
+
+                    <button type="submit" class="w-full py-3.5 mt-2 rounded-xl bg-electric hover:bg-purple-500 text-white font-bold text-sm transition shadow-lg shadow-electric/25 flex items-center justify-center gap-2">
+                        <i class="ph-bold ph-plus-circle text-lg"></i> Pubblica Evento
+                    </button>
+                </form>
+            </div>
+
+        </section>
+
+    </main>
+
+    <!-- ===================================================================== -->
+    <!-- BOOKING MODAL (LISTA PR vs DIVIDI TAVOLO VIP SPLIT PAYMENT)           -->
+    <!-- ===================================================================== -->
+    <div id="bookingModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-obsidian/80 backdrop-blur-md">
+        <div class="glass-panel w-full max-w-xl rounded-3xl border border-white/15 overflow-hidden shadow-2xl shadow-electric/20 animate-[fadeIn_0.2s_ease-out]">
+            
+            <!-- Modal Header -->
+            <div class="p-6 border-b border-white/10 flex items-start justify-between gap-4 bg-white/[0.02]">
+                <div>
+                    <span id="modalEventBadge" class="inline-block px-2.5 py-0.5 rounded-md text-[11px] font-mono font-bold bg-ice/15 text-ice mb-1.5">MILANO • TECHNO</span>
+                    <h3 id="modalEventTitle" class="font-display text-xl sm:text-2xl font-extrabold text-white">Amnesia Milano — Afterlife Night</h3>
+                    <p id="modalEventDate" class="text-xs font-mono text-slate-400 mt-0.5">Sab 05 Dic 2026</p>
+                </div>
+                <button onclick="closeBookingModal()" aria-label="Chiudi modale" class="w-9 h-9 rounded-xl bg-white/5 hover:bg-white/15 flex items-center justify-center text-slate-300 hover:text-white transition">
+                    <i class="ph-bold ph-x text-lg"></i>
+                </button>
+            </div>
+
+            <!-- Modal Internal Tabs -->
+            <div class="grid grid-cols-2 p-2 bg-obsidian/60 border-b border-white/10 gap-2">
+                <button type="button" onclick="switchModalTab('lista')" id="modal-tab-lista" class="py-2.5 px-3 rounded-xl text-xs sm:text-sm font-bold bg-electric text-white transition flex items-center justify-center gap-2">
+                    <i class="ph-bold ph-ticket"></i> Lista PR / Prevendita
+                </button>
+                <button type="button" onclick="switchModalTab('tavolo')" id="modal-tab-tavolo" class="py-2.5 px-3 rounded-xl text-xs sm:text-sm font-semibold text-slate-400 hover:text-white transition flex items-center justify-center gap-2">
+                    <i class="ph-bold ph-crown"></i> Dividi Tavolo VIP
+                </button>
+            </div>
+
+            <!-- Modal Body -->
+            <div class="p-6 space-y-5">
+                
+                <!-- Guest Name Input (Shared) -->
+                <div>
+                    <label for="bookingGuestName" class="block text-xs font-mono uppercase text-slate-400 mb-1.5">Nome & Cognome Intestatario *</label>
+                    <input type="text" id="bookingGuestName" value="Luca Bianchi" placeholder="Inserisci nome e cognome" class="w-full px-4 py-2.5 rounded-xl bg-obsidian border border-white/15 text-sm text-white focus:outline-none focus:border-ice">
+                </div>
+
+                <!-- SUB-TAB A: LISTA PR / PREVENDITA -->
+                <div id="modal-panel-lista" class="space-y-4">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <!-- Ticket Quantity -->
+                        <div>
+                            <label class="block text-xs font-mono uppercase text-slate-400 mb-1.5">Numero Biglietti (1-5)</label>
+                            <div class="flex items-center bg-obsidian border border-white/15 rounded-xl p-1">
+                                <button type="button" onclick="changeTicketQty(-1)" class="w-9 h-9 rounded-lg bg-white/5 hover:bg-white/10 font-bold text-white">-</button>
+                                <span id="ticketQtyDisplay" class="flex-1 text-center font-mono font-bold text-base text-white">1</span>
+                                <button type="button" onclick="changeTicketQty(1)" class="w-9 h-9 rounded-lg bg-white/5 hover:bg-white/10 font-bold text-white">+</button>
+                            </div>
+                        </div>
+
+                        <!-- PR Referral Code -->
+                        <div>
+                            <div class="flex items-center justify-between mb-1.5">
+                                <label for="bookingPrInput" class="text-xs font-mono uppercase text-slate-400">Codice PR</label>
+                                <button type="button" onclick="applyQuickMarcoCode()" class="text-[11px] font-mono text-ice hover:underline">Usa MARCO10</button>
+                            </div>
+                            <input type="text" id="bookingPrInput" value="MARCO10" oninput="recalculateModalSummary()" placeholder="es. MARCO10" class="w-full px-3.5 py-2.5 rounded-xl bg-obsidian border border-white/15 font-mono text-sm font-bold uppercase text-ice focus:outline-none focus:border-ice">
+                        </div>
+                    </div>
+
+                    <!-- Discount Feedback Pill -->
+                    <div id="prDiscountBanner" class="px-3.5 py-2.5 rounded-xl bg-ice/10 border border-ice/30 flex items-center justify-between text-xs">
+                        <span class="text-ice font-medium flex items-center gap-1.5">
+                            <i class="ph-fill ph-seal-check text-base"></i> Codice <strong>MARCO10</strong> attivo: -€5,00 a biglietto!
+                        </span>
+                        <span id="prTotalSavedBadge" class="font-mono font-bold text-ice">-€5,00</span>
+                    </div>
+                </div>
+
+                <!-- SUB-TAB B: DIVIDI TAVOLO VIP (SPLIT PAYMENT) -->
+                <div id="modal-panel-tavolo" class="hidden space-y-4">
+                    <div class="bg-obsidian/80 border border-white/10 rounded-2xl p-4 space-y-3">
+                        <div class="flex items-center justify-between">
+                            <span class="text-xs font-mono uppercase text-slate-300">Numero Amici al Tavolo:</span>
+                            <span id="splitFriendsCountBadge" class="px-3 py-1 rounded-lg bg-electric/20 text-electric font-mono text-xs font-bold">5 AMICI</span>
+                        </div>
+                        
+                        <input type="range" id="splitFriendsSlider" min="4" max="8" value="5" oninput="recalculateModalSummary()" class="w-full accent-ice cursor-pointer">
+                        
+                        <div class="flex justify-between text-[11px] font-mono text-slate-500">
+                            <span>4 pers.</span>
+                            <span>5 pers.</span>
+                            <span>6 pers.</span>
+                            <span>7 pers.</span>
+                            <span>8 pers.</span>
+                        </div>
+                    </div>
+
+                    <!-- Visual Friend Slots Preview -->
+                    <div>
+                        <span class="block text-xs font-mono uppercase text-slate-400 mb-2">Ripartizione Quote Amici:</span>
+                        <div id="friendSlotsVisual" class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                            <!-- Rendered dynamically via JS -->
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Summary & Confirm Button -->
+                <div class="pt-3 border-t border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div>
+                        <span id="modalPriceCaption" class="block text-xs text-slate-400">Totale Lista PR (1 biglietto)</span>
+                        <div class="flex items-baseline gap-2">
+                            <span id="modalFinalPrice" class="font-display text-3xl font-extrabold text-white">€ 15,00</span>
+                            <span id="modalOriginalPriceStrike" class="text-sm font-mono text-slate-500 line-through">€ 20,00</span>
+                        </div>
+                    </div>
+
+                    <button type="button" onclick="confirmBookingSubmission()" id="modalSubmitBtn" class="px-6 py-3.5 rounded-2xl bg-gradient-to-r from-electric to-ice text-obsidian font-display font-extrabold text-sm uppercase tracking-wider hover:opacity-95 transition shadow-lg shadow-electric/25 flex items-center justify-center gap-2">
+                        <i class="ph-bold ph-check-circle text-lg"></i> Conferma & Genera QR
+                    </button>
+                </div>
+
+            </div>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- TOAST NOTIFICATIONS CONTAINER                                         -->
+    <!-- ===================================================================== -->
+    <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2.5 max-w-sm w-full pointer-events-none"></div>
+
+    <!-- ===================================================================== -->
+    <!-- FOOTER                                                                -->
+    <!-- ===================================================================== -->
+    <footer class="relative z-10 border-t border-white/10 glass-panel mt-12">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs font-mono text-slate-400">
+            <span>HYPELIST — Trova l'evento, dividi il tavolo, salta la fila.</span>
+            <span>Progetto GPO • HTML5, CSS3 & Vanilla JavaScript</span>
+        </div>
+    </footer>
+
+    <!-- ===================================================================== -->
+    <!-- JAVASCRIPT APPLICATION LOGIC                                          -->
+    <!-- ===================================================================== -->
+    <script>
+        // ---------------------------------------------------------------------
+        // 1. VOLUMETRIC LASERS BACKGROUND ANIMATION (HTML5 CANVAS)
+        // ---------------------------------------------------------------------
+        (function initVolumetricLasers() {
+            const canvas = document.getElementById('laserCanvas');
+            const ctx = canvas.getContext('2d');
+            let width, height;
+
+            function resize() {
+                width = canvas.width = window.innerWidth;
+                height = canvas.height = window.innerHeight;
+            }
+            window.addEventListener('resize', resize);
+            resize();
+
+            const beams = [
+                { originX: 0.15, baseAngle: 0.45, swing: 0.22, speed: 0.0006, color: '139, 92, 246', width: 220 },
+                { originX: 0.85, baseAngle: -0.45, swing: 0.25, speed: 0.0005, color: '0, 245, 212', width: 240 },
+                { originX: 0.50, baseAngle: 0.05, swing: 0.30, speed: 0.0004, color: '139, 92, 246', width: 280 },
+                { originX: 0.30, baseAngle: -0.20, swing: 0.18, speed: 0.0007, color: '0, 245, 212', width: 170 }
+            ];
+
+            function draw(time) {
+                ctx.clearRect(0, 0, width, height);
+
+                beams.forEach((b, idx) => {
+                    const angle = b.baseAngle + Math.sin(time * b.speed + idx * 1.5) * b.swing;
+                    const startX = width * b.originX;
+                    const startY = -40;
+                    const length = Math.max(width, height) * 1.45;
+                    const endX = startX + Math.sin(angle) * length;
+                    const endY = startY + Math.cos(angle) * length;
+
+                    const grad = ctx.createLinearGradient(startX, startY, endX, endY);
+                    grad.addColorStop(0, `rgba(${b.color}, 0.16)`);
+                    grad.addColorStop(0.55, `rgba(${b.color}, 0.05)`);
+                    grad.addColorStop(1, `rgba(${b.color}, 0)`);
+
+                    ctx.save();
+                    ctx.beginPath();
+                    ctx.moveTo(startX - 15, startY);
+                    ctx.lineTo(startX + 15, startY);
+                    ctx.lineTo(endX + b.width, endY);
+                    ctx.lineTo(endX - b.width, endY);
+                    ctx.closePath();
+                    ctx.fillStyle = grad;
+                    ctx.fill();
+                    ctx.restore();
+                });
+
+                requestAnimationFrame(draw);
+            }
+            requestAnimationFrame(draw);
+        })();
+
+        // ---------------------------------------------------------------------
+        // 2. REALISTIC 2026/2027 EVENTS DATASET (MILANO & BERGAMO)
+        // ---------------------------------------------------------------------
+        let eventsCatalog = [
+            {
+                id: 'evt-1',
+                title: 'Amnesia Milano — Afterlife Night',
+                city: 'Milano',
+                date: 'Sab 05 Dic 2026',
+                genre: 'Techno',
+                dj: 'Tale Of Us Tribute & Mind Against',
+                listPrice: 20,
+                tablePrice: 400,
+                gradient: 'from-purple-900 via-indigo-950 to-slate-900',
+                image: 'https://images.unsplash.com/photo-1571266028243-3716f02d2d2e?auto=format&fit=crop&w=900&q=80'
+            },
+            {
+                id: 'evt-2',
+                title: 'Bolgia Bergamo — Techno Bunker',
+                city: 'Bergamo',
+                date: 'Ven 11 Dic 2026',
+                genre: 'Techno',
+                dj: 'I Hate Models & Warehouse Residents',
+                listPrice: 18,
+                tablePrice: 320,
+                gradient: 'from-cyan-950 via-slate-900 to-purple-950',
+                image: 'https://images.unsplash.com/photo-1516450360452-9312f5e86fc7?auto=format&fit=crop&w=900&q=80'
+            },
+            {
+                id: 'evt-3',
+                title: 'JustMe Milano — Velvet Saturday',
+                city: 'Milano',
+                date: 'Sab 12 Dic 2026',
+                genre: 'House',
+                dj: 'Torre Branca Exclusive House Set',
+                listPrice: 25,
+                tablePrice: 600,
+                gradient: 'from-fuchsia-950 via-purple-950 to-slate-900',
+                image: 'https://images.unsplash.com/photo-1566737236500-c8ac43014a67?auto=format&fit=crop&w=900&q=80'
+            },
+            {
+                id: 'evt-4',
+                title: 'Setai Club Bergamo — Urban Vibe',
+                city: 'Bergamo',
+                date: 'Sab 19 Dic 2026',
+                genre: 'Hip-Hop/Trap',
+                dj: 'DJ Ty1 & Milano Trap Showcase',
+                listPrice: 15,
+                tablePrice: 280,
+                gradient: 'from-violet-950 via-slate-900 to-cyan-950',
+                image: 'https://images.unsplash.com/photo-1514525253161-7a46d19cd819?auto=format&fit=crop&w=900&q=80'
+            },
+            {
+                id: 'evt-5',
+                title: 'Fabrique Milano — NYE Countdown',
+                city: 'Milano',
+                date: 'Gio 31 Dic 2026',
+                genre: 'Commerciale',
+                dj: 'Capodanno 2027 • 3 Sale & Laser Show',
+                listPrice: 35,
+                tablePrice: 800,
+                gradient: 'from-indigo-950 via-purple-900 to-teal-950',
+                image: 'https://images.unsplash.com/photo-1470225620780-dba8ba36b745?auto=format&fit=crop&w=900&q=80'
+            },
+            {
+                id: 'evt-6',
+                title: 'Capogiro Bergamo — Winter Session',
+                city: 'Bergamo',
+                date: 'Sab 09 Gen 2027',
+                genre: 'House',
+                dj: 'Deep & Tech House Panoramic Night',
+                listPrice: 15,
+                tablePrice: 240,
+                gradient: 'from-teal-950 via-slate-900 to-indigo-950',
+                image: 'https://images.unsplash.com/photo-1545128485-c400e7702796?auto=format&fit=crop&w=900&q=80'
+            }
+        ];
+
+        // Active Filter States
+        let activeCityFilter = 'Tutte';
+        let activeGenreFilter = 'Tutti';
+
+        // Digital Wallet Passes (Preloaded with 1 realistic pass so Wallet is never empty)
+        let walletPasses = [
+            {
+                code: 'HL-8492',
+                eventTitle: 'Amnesia Milano — Afterlife Night',
+                city: 'Milano',
+                date: 'Sab 05 Dic 2026',
+                guestName: 'Luca Bianchi',
+                type: 'Lista PR Saltafila (1x)',
+                prCode: 'MARCO10',
+                isVipTable: false,
+                paidShares: 1,
+                totalShares: 1,
+                sharePrice: 15,
+                status: 'VALIDO' // 'VALIDO' | 'IN ATTESA QUOTE TAVOLO' | 'USATO'
+            }
+        ];
+
+        // PR Area Live Conversions & Stats
+        let prStats = {
+            guestsCount: 18,
+            tablesCount: 3,
+            totalEarnings: 194.00,
+            conversions: [
+                { client: 'Luca Bianchi (1x)', event: 'Amnesia Milano — Afterlife Night', type: 'Lista PR', date: 'Oggi', commission: 5.00 },
+                { client: 'Tavolo Privé (6 amici)', event: 'JustMe Milano — Velvet Saturday', type: 'Tavolo VIP', date: 'Ieri', commission: 60.00 },
+                { client: 'Sara Colombo (2x)', event: 'Bolgia Bergamo — Techno Bunker', type: 'Lista PR', date: '25 Nov 2026', commission: 10.00 },
+                { client: 'Tavolo Gold (5 amici)', event: 'Setai Club Bergamo — Urban Vibe', type: 'Tavolo VIP', date: '22 Nov 2026', commission: 28.00 }
+            ]
+        };
+
+        // Modal State
+        let currentModalEvent = null;
+        let currentModalTab = 'lista';
+        let currentTicketQty = 1;
+
+        // Dynamic QR Security Timer State
+        let qrSecondsRemaining = 30;
+        let qrDynamicSeedToken = 1;
+
+        // ---------------------------------------------------------------------
+        // 3. WEB AUDIO API SYNTHESIZER (GATE SCANNER SOUND FEEDBACK)
+        // ---------------------------------------------------------------------
+        function playGateBeep(success) {
+            try {
+                const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                const ctx = new AudioCtx();
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
+                osc.connect(gain);
+                gain.connect(ctx.destination);
+
+                if (success) {
+                    // Crisp high double-beep for ACCESS GRANTED
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(880, ctx.currentTime);
+                    osc.frequency.setValueAtTime(1174.66, ctx.currentTime + 0.11);
+                    gain.gain.setValueAtTime(0.18, ctx.currentTime);
+                    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.32);
+                    osc.start();
+                    osc.stop(ctx.currentTime + 0.32);
+                } else {
+                    // Deep buzzer alarm for BLOCKED / ALREADY USED
+                    osc.type = 'sawtooth';
+                    osc.frequency.setValueAtTime(155, ctx.currentTime);
+                    osc.frequency.linearRampToValueAtTime(115, ctx.currentTime + 0.36);
+                    gain.gain.setValueAtTime(0.20, ctx.currentTime);
+                    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.38);
+                    osc.start();
+                    osc.stop(ctx.currentTime + 0.38);
+                }
+            } catch (e) {
+                // Audio context fallback if restricted
+            }
+        }
+
+        // ---------------------------------------------------------------------
+        // 4. MAIN NAVIGATION SWITCHING
+        // ---------------------------------------------------------------------
+        function switchMainTab(tabName) {
+            const views = ['esplora', 'pass', 'pr', 'scanner'];
+            views.forEach(v => {
+                document.getElementById(`view-${v}`).classList.add('hidden');
+                const btn = document.getElementById(`tab-btn-${v}`);
+                if (v === tabName) {
+                    btn.className = 'px-3.5 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-gradient-to-r from-electric to-purple-600 text-white shadow-lg shadow-electric/30 transition whitespace-nowrap flex items-center gap-2';
+                } else {
+                    btn.className = 'px-3.5 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold text-slate-300 hover:text-white hover:bg-white/5 transition whitespace-nowrap flex items-center gap-2';
+                }
+            });
+
+            document.getElementById(`view-${tabName}`).classList.remove('hidden');
+
+            if (tabName === 'pass') renderWalletPasses();
+            if (tabName === 'pr') renderPrDashboard();
+            if (tabName === 'scanner') populateScannerDropdown();
+        }
+
+        // ---------------------------------------------------------------------
+        // 5. TAB 1: ESPLORA SERATE (FILTERING & RENDERING CARDS)
+        // ---------------------------------------------------------------------
+        function setCityFilter(city) {
+            activeCityFilter = city;
+            document.querySelectorAll('.city-filter-btn').forEach(btn => {
+                if (btn.dataset.city === city) {
+                    btn.className = 'city-filter-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-electric text-white transition';
+                } else {
+                    btn.className = 'city-filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-white transition';
+                }
+            });
+            renderEventsGrid();
+        }
+
+        function setGenreFilter(genre) {
+            activeGenreFilter = genre;
+            document.querySelectorAll('.genre-filter-btn').forEach(btn => {
+                if (btn.dataset.genre === genre) {
+                    btn.className = 'genre-filter-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-ice/15 text-ice border border-ice/40 transition';
+                } else {
+                    btn.className = 'genre-filter-btn px-3 py-1.5 rounded-xl text-xs font-semibold bg-white/5 text-slate-300 border border-white/10 hover:border-white/25 transition';
+                }
+            });
+            renderEventsGrid();
+        }
+
+        function renderEventsGrid() {
+            const container = document.getElementById('eventsGridContainer');
+            const query = document.getElementById('eventSearchInput').value.trim().toLowerCase();
+            document.getElementById('heroEventCount').textContent = eventsCatalog.length;
+
+            const filtered = eventsCatalog.filter(ev => {
+                const matchCity = activeCityFilter === 'Tutte' || ev.city === activeCityFilter;
+                const matchGenre = activeGenreFilter === 'Tutti' || ev.genre === activeGenreFilter;
+                const matchQuery = !query ||
+                    ev.title.toLowerCase().includes(query) ||
+                    ev.city.toLowerCase().includes(query) ||
+                    ev.genre.toLowerCase().includes(query) ||
+                    ev.dj.toLowerCase().includes(query);
+                return matchCity && matchGenre && matchQuery;
+            });
+
+            if (filtered.length === 0) {
+                container.innerHTML = `
+                    <div class="col-span-full glass-panel rounded-3xl p-12 text-center space-y-3">
+                        <i class="ph ph-smiley-sad text-5xl text-slate-500"></i>
+                        <h3 class="font-display text-xl font-bold text-white">Nessuna serata trovata</h3>
+                        <p class="text-sm text-slate-400">Prova a cambiare città, genere musicale o azzera la ricerca.</p>
+                        <button onclick="resetAllFilters()" class="mt-2 px-5 py-2.5 rounded-xl bg-electric text-white text-xs font-bold">Mostra tutte le serate</button>
+                    </div>
+                `;
+                return;
+            }
+
+            container.innerHTML = filtered.map(ev => {
+                const splitExample = Math.round(ev.tablePrice / 5);
+                return `
+                <article class="glass-card rounded-3xl overflow-hidden flex flex-col justify-between group">
+                    <div>
+                        <!-- Event Poster Image with Gradient Fallback -->
+                        <div class="relative h-52 bg-gradient-to-br ${ev.gradient} overflow-hidden">
+                            <img src="${ev.image}" alt="${ev.title}" onerror="this.style.display='none'" class="w-full h-full object-cover opacity-80 group-hover:scale-105 transition-transform duration-500">
+                            <div class="absolute inset-0 bg-gradient-to-t from-surface via-surface/30 to-transparent"></div>
+
+                            <!-- Top Badges -->
+                            <div class="absolute top-3.5 left-3.5 right-3.5 flex items-center justify-between gap-2">
+                                <span class="px-3 py-1 rounded-full bg-obsidian/80 backdrop-blur-md border border-white/15 text-xs font-bold text-white flex items-center gap-1.5">
+                                    <i class="ph-fill ph-map-pin text-ice"></i> ${ev.city}
+                                </span>
+                                <span class="px-3 py-1 rounded-full bg-electric/90 text-white font-mono text-[11px] font-bold uppercase shadow-lg">
+                                    ${ev.genre}
+                                </span>
+                            </div>
+
+                            <!-- Floating Date Pill -->
+                            <div class="absolute bottom-3.5 left-4">
+                                <span class="px-3 py-1 rounded-lg bg-ice text-obsidian font-mono text-xs font-extrabold uppercase tracking-wide shadow-md">
+                                    ${ev.date}
+                                </span>
+                            </div>
+                        </div>
+
+                        <!-- Card Content -->
+                        <div class="p-5 space-y-3">
+                            <h3 class="font-display text-xl font-extrabold text-white leading-snug group-hover:text-ice transition-colors">
+                                ${ev.title}
+                            </h3>
+                            <p class="text-xs text-slate-400 flex items-center gap-1.5">
+                                <i class="ph-fill ph-disc text-electric text-sm"></i> ${ev.dj}
+                            </p>
+
+                            <!-- Pricing Breakdown Boxes -->
+                            <div class="grid grid-cols-2 gap-2.5 pt-2">
+                                <div class="rounded-2xl bg-obsidian/70 border border-white/10 p-3">
+                                    <span class="block text-[10px] font-mono uppercase text-slate-400">Lista PR / Ingresso</span>
+                                    <span class="font-display text-lg font-extrabold text-white">€${ev.listPrice}</span>
+                                    <span class="block text-[10px] text-ice font-mono">€${Math.max(0, ev.listPrice - 5)} con MARCO10</span>
+                                </div>
+                                <div class="rounded-2xl bg-obsidian/70 border border-white/10 p-3">
+                                    <span class="block text-[10px] font-mono uppercase text-slate-400">Tavolo VIP</span>
+                                    <span class="font-display text-lg font-extrabold text-white">€${ev.tablePrice}</span>
+                                    <span class="block text-[10px] text-electric font-mono">da €${splitExample}/testa (5x)</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Card CTA -->
+                    <div class="p-5 pt-0">
+                        <button onclick="openBookingModal('${ev.id}')" class="w-full py-3.5 rounded-2xl bg-white/10 hover:bg-gradient-to-r hover:from-electric hover:to-ice hover:text-obsidian text-white font-bold text-sm transition-all duration-300 flex items-center justify-center gap-2 border border-white/10 hover:border-transparent">
+                            <i class="ph-bold ph-ticket text-lg"></i> Prenota / Lista
+                        </button>
+                    </div>
+                </article>
+                `;
+            }).join('');
+        }
+
+        function resetAllFilters() {
+            document.getElementById('eventSearchInput').value = '';
+            setCityFilter('Tutte');
+            setGenreFilter('Tutti');
+        }
+
+        // ---------------------------------------------------------------------
+        // 6. BOOKING MODAL (LISTA PR & DIVIDI TAVOLO VIP SPLIT PAYMENT)
+        // ---------------------------------------------------------------------
+        function openBookingModal(eventId) {
+            const ev = eventsCatalog.find(e => e.id === eventId);
+            if (!ev) return;
+
+            currentModalEvent = ev;
+            currentTicketQty = 1;
+            document.getElementById('ticketQtyDisplay').textContent = '1';
+            document.getElementById('bookingPrInput').value = 'MARCO10';
+            document.getElementById('splitFriendsSlider').value = '5';
+
+            document.getElementById('modalEventBadge').textContent = `${ev.city.toUpperCase()} • ${ev.genre.toUpperCase()}`;
+            document.getElementById('modalEventTitle').textContent = ev.title;
+            document.getElementById('modalEventDate').textContent = `${ev.date} • ${ev.dj}`;
+
+            switchModalTab('lista');
+
+            const modal = document.getElementById('bookingModal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeBookingModal() {
+            const modal = document.getElementById('bookingModal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function switchModalTab(tab) {
+            currentModalTab = tab;
+            const btnLista = document.getElementById('modal-tab-lista');
+            const btnTavolo = document.getElementById('modal-tab-tavolo');
+            const panelLista = document.getElementById('modal-panel-lista');
+            const panelTavolo = document.getElementById('modal-panel-tavolo');
+
+            if (tab === 'lista') {
+                btnLista.className = 'py-2.5 px-3 rounded-xl text-xs sm:text-sm font-bold bg-electric text-white transition flex items-center justify-center gap-2';
+                btnTavolo.className = 'py-2.5 px-3 rounded-xl text-xs sm:text-sm font-semibold text-slate-400 hover:text-white transition flex items-center justify-center gap-2';
+                panelLista.classList.remove('hidden');
+                panelTavolo.classList.add('hidden');
+            } else {
+                btnTavolo.className = 'py-2.5 px-3 rounded-xl text-xs sm:text-sm font-bold bg-electric text-white transition flex items-center justify-center gap-2';
+                btnLista.className = 'py-2.5 px-3 rounded-xl text-xs sm:text-sm font-semibold text-slate-400 hover:text-white transition flex items-center justify-center gap-2';
+                panelTavolo.classList.remove('hidden');
+                panelLista.classList.add('hidden');
+            }
+
+            recalculateModalSummary();
+        }
+
+        function changeTicketQty(delta) {
+            currentTicketQty = Math.min(5, Math.max(1, currentTicketQty + delta));
+            document.getElementById('ticketQtyDisplay').textContent = currentTicketQty;
+            recalculateModalSummary();
+        }
+
+        function applyQuickMarcoCode() {
+            document.getElementById('bookingPrInput').value = 'MARCO10';
+            recalculateModalSummary();
+        }
+
+        function recalculateModalSummary() {
+            if (!currentModalEvent) return;
+
+            const captionEl = document.getElementById('modalPriceCaption');
+            const finalPriceEl = document.getElementById('modalFinalPrice');
+            const strikeEl = document.getElementById('modalOriginalPriceStrike');
+            const submitBtn = document.getElementById('modalSubmitBtn');
+
+            if (currentModalTab === 'lista') {
+                const rawCode = document.getElementById('bookingPrInput').value.trim().toUpperCase();
+                const isMarco = rawCode === 'MARCO10';
+                const fullPrice = currentModalEvent.listPrice * currentTicketQty;
+                const discount = isMarco ? 5 * currentTicketQty : 0;
+                const finalTotal = Math.max(0, fullPrice - discount);
+
+                const discountBanner = document.getElementById('prDiscountBanner');
+                if (isMarco) {
+                    discountBanner.classList.remove('hidden');
+                    document.getElementById('prTotalSavedBadge').textContent = `-€${discount.toFixed(2).replace('.', ',')}`;
+                    strikeEl.textContent = `€ ${fullPrice.toFixed(2).replace('.', ',')}`;
+                    strikeEl.classList.remove('hidden');
+                } else {
+                    discountBanner.classList.add('hidden');
+                    strikeEl.classList.add('hidden');
+                }
+
+                captionEl.textContent = `Totale Lista PR (${currentTicketQty} ${currentTicketQty === 1 ? 'biglietto' : 'biglietti'})`;
+                finalPriceEl.textContent = `€ ${finalTotal.toFixed(2).replace('.', ',')}`;
+                submitBtn.innerHTML = `<i class="ph-bold ph-check-circle text-lg"></i> Conferma & Genera QR`;
+            } else {
+                const friendsCount = parseInt(document.getElementById('splitFriendsSlider').value, 10);
+                const perPerson = currentModalEvent.tablePrice / friendsCount;
+
+                document.getElementById('splitFriendsCountBadge').textContent = `${friendsCount} AMICI`;
+                strikeEl.classList.add('hidden');
+                captionEl.textContent = `La tua prima quota (1/${friendsCount} di €${currentModalEvent.tablePrice})`;
+                finalPriceEl.textContent = `€ ${perPerson.toFixed(2).replace('.', ',')}`;
+                submitBtn.innerHTML = `<i class="ph-bold ph-users-three text-lg"></i> Paga Quota & Crea Tavolo`;
+
+                // Render visual friend slots
+                const slotsContainer = document.getElementById('friendSlotsVisual');
+                let slotsHtml = '';
+                for (let i = 1; i <= friendsCount; i++) {
+                    if (i === 1) {
+                        slotsHtml += `
+                        <div class="p-2.5 rounded-xl bg-ice/15 border border-ice/40 text-center">
+                            <span class="block text-[10px] font-mono font-bold text-ice">TU (CAPO)</span>
+                            <span class="font-mono text-xs font-bold text-white">€${perPerson.toFixed(0)}</span>
+                        </div>`;
+                    } else {
+                        slotsHtml += `
+                        <div class="p-2.5 rounded-xl bg-white/5 border border-white/10 text-center">
+                            <span class="block text-[10px] font-mono text-slate-400">AMICO #${i}</span>
+                            <span class="font-mono text-xs text-slate-300">€${perPerson.toFixed(0)}</span>
+                        </div>`;
+                    }
+                }
+                slotsContainer.innerHTML = slotsHtml;
+            }
+        }
+
+        function confirmBookingSubmission() {
+            if (!currentModalEvent) return;
+            const guestName = document.getElementById('bookingGuestName').value.trim() || 'Ospite HypeList';
+            const randomDigits = Math.floor(1000 + Math.random() * 9000);
+            const passCode = `HL-${randomDigits}`;
+
+            if (currentModalTab === 'lista') {
+                const prCode = document.getElementById('bookingPrInput').value.trim().toUpperCase() || 'NESSUNO';
+                const isMarco = prCode === 'MARCO10';
+                const unitPrice = isMarco ? Math.max(0, currentModalEvent.listPrice - 5) : currentModalEvent.listPrice;
+                const totalPaid = unitPrice * currentTicketQty;
+
+                walletPasses.unshift({
+                    code: passCode,
+                    eventTitle: currentModalEvent.title,
+                    city: currentModalEvent.city,
+                    date: currentModalEvent.date,
+                    guestName,
+                    type: `Lista PR Saltafila (${currentTicketQty}x)`,
+                    prCode,
+                    isVipTable: false,
+                    paidShares: 1,
+                    totalShares: 1,
+                    sharePrice: totalPaid,
+                    status: 'VALIDO'
+                });
+
+                if (isMarco) {
+                    const earned = 5 * currentTicketQty;
+                    prStats.guestsCount += currentTicketQty;
+                    prStats.totalEarnings += earned;
+                    prStats.conversions.unshift({
+                        client: `${guestName} (${currentTicketQty}x)`,
+                        event: currentModalEvent.title,
+                        type: 'Lista PR',
+                        date: 'Adesso',
+                        commission: earned
+                    });
+                }
+
+                showToast(`Pass ${passCode} generato! Disponibile nel tuo Wallet.`, 'ice');
+            } else {
+                const friendsCount = parseInt(document.getElementById('splitFriendsSlider').value, 10);
+                const sharePrice = +(currentModalEvent.tablePrice / friendsCount).toFixed(2);
+                const prCode = 'MARCO10';
+
+                walletPasses.unshift({
+                    code: passCode,
+                    eventTitle: currentModalEvent.title,
+                    city: currentModalEvent.city,
+                    date: currentModalEvent.date,
+                    guestName: `${guestName} + ${friendsCount - 1} Amici`,
+                    type: `Tavolo VIP Privé (${friendsCount} pers.)`,
+                    prCode,
+                    isVipTable: true,
+                    paidShares: 1,
+                    totalShares: friendsCount,
+                    sharePrice,
+                    status: 'IN ATTESA QUOTE TAVOLO'
+                });
+
+                const tableCommission = +(currentModalEvent.tablePrice * 0.10).toFixed(2);
+                prStats.tablesCount += 1;
+                prStats.totalEarnings += tableCommission;
+                prStats.conversions.unshift({
+                    client: `${guestName} (Tavolo ${friendsCount}x)`,
+                    event: currentModalEvent.title,
+                    type: 'Tavolo VIP',
+                    date: 'Adesso',
+                    commission: tableCommission
+                });
+
+                showToast(`Tavolo ${passCode} creato! Simula le quote degli amici in "I Miei Pass".`, 'electric');
+            }
+
+            updateWalletBadge();
+            closeBookingModal();
+            switchMainTab('pass');
+        }
+
+        function updateWalletBadge() {
+            document.getElementById('walletBadgeCount').textContent = walletPasses.length;
+        }
+
+        // ---------------------------------------------------------------------
+        // 7. TAB 2: I MIEI PASS (DIGITAL WALLET & DYNAMIC 30s CANVAS QR)
+        // ---------------------------------------------------------------------
+        function renderWalletPasses() {
+            const container = document.getElementById('walletPassesList');
+            updateWalletBadge();
+
+            container.innerHTML = walletPasses.map((pass, idx) => {
+                const isUsed = pass.status === 'USATO';
+                const isWaiting = pass.status === 'IN ATTESA QUOTE TAVOLO';
+                const progressPct = Math.round((pass.paidShares / pass.totalShares) * 100);
+
+                let statusBadgeStyle = 'bg-emerald-500/15 text-emerald-400 border-emerald-500/40';
+                if (isUsed) statusBadgeStyle = 'bg-slate-700/40 text-slate-400 border-slate-600';
+                if (isWaiting) statusBadgeStyle = 'bg-amber-500/15 text-amber-400 border-amber-500/40';
+
+                return `
+                <article class="glass-panel rounded-3xl p-6 relative overflow-hidden border ${isUsed ? 'border-white/5 opacity-75' : 'border-white/15'} flex flex-col justify-between space-y-5">
+                    <div class="ticket-cutout-left"></div>
+                    <div class="ticket-cutout-right"></div>
+
+                    <!-- Top Status & Serial Code -->
+                    <div class="flex flex-wrap items-center justify-between gap-2 border-b border-dashed border-white/15 pb-4">
+                        <div class="flex items-center gap-2">
+                            <span class="px-3 py-1 rounded-lg bg-electric/20 border border-electric/40 font-mono text-xs font-bold text-white">
+                                ${pass.code}
+                            </span>
+                            <span class="text-xs font-mono text-slate-400">${pass.city}</span>
+                        </div>
+                        <span class="px-3 py-1 rounded-full border font-mono text-[11px] font-bold uppercase ${statusBadgeStyle}">
+                            ${pass.status}
+                        </span>
+                    </div>
+
+                    <!-- Middle Info + Procedural QR Canvas -->
+                    <div class="flex flex-col sm:flex-row items-center justify-between gap-5">
+                        <div class="space-y-2.5 flex-1 w-full">
+                            <span class="text-xs font-mono text-ice uppercase">${pass.date}</span>
+                            <h3 class="font-display text-xl font-extrabold text-white leading-snug">${pass.eventTitle}</h3>
+                            <p class="text-xs font-semibold text-electric">${pass.type}</p>
+
+                            <div class="grid grid-cols-2 gap-2 pt-2 text-xs">
+                                <div>
+                                    <span class="block text-[10px] font-mono text-slate-500 uppercase">Intestatario</span>
+                                    <span class="font-bold text-slate-200">${pass.guestName}</span>
+                                </div>
+                                <div>
+                                    <span class="block text-[10px] font-mono text-slate-500 uppercase">Codice PR</span>
+                                    <span class="font-mono font-bold text-ice">${pass.prCode}</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Live Dynamic QR Canvas -->
+                        <div class="shrink-0 flex flex-col items-center bg-white p-2.5 rounded-2xl shadow-lg">
+                            <canvas id="qr-canvas-${pass.code}" width="124" height="124" class="rounded-lg"></canvas>
+                            <span class="font-mono text-[9px] font-bold text-obsidian mt-1.5 tracking-tight">
+                                TOKEN #${qrDynamicSeedToken} • ${qrSecondsRemaining}S
+                            </span>
+                        </div>
+                    </div>
+
+                    <!-- Split Payment Progress Section (Only for VIP Tables) -->
+                    ${pass.isVipTable ? `
+                    <div class="bg-obsidian/80 border border-white/10 rounded-2xl p-4 space-y-3">
+                        <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+                            <span class="font-mono font-bold text-slate-200">
+                                Quote Tavolo: <strong class="text-ice">${pass.paidShares}/${pass.totalShares}</strong> pagate (€${pass.sharePrice.toFixed(2).replace('.', ',')}/testa)
+                            </span>
+                            <span class="font-mono font-bold text-electric">${progressPct}%</span>
+                        </div>
+
+                        <div class="w-full h-2.5 bg-white/10 rounded-full overflow-hidden">
+                            <div class="h-full bg-gradient-to-r from-electric to-ice transition-all duration-300" style="width: ${progressPct}%;"></div>
+                        </div>
+
+                        ${isWaiting ? `
+                        <button onclick="simulateFriendSharePayment(${idx})" class="w-full py-2.5 rounded-xl bg-ice/15 hover:bg-ice hover:text-obsidian border border-ice/40 text-ice font-mono text-xs font-bold transition flex items-center justify-center gap-2">
+                            <i class="ph-bold ph-user-plus text-base"></i> Simula pagamento amico (+1 quota)
+                        </button>
+                        ` : `
+                        <div class="text-center font-mono text-xs font-bold text-emerald-400 flex items-center justify-center gap-1.5">
+                            <i class="ph-fill ph-check-circle text-base"></i> Tavolo VIP saldato al 100% — Pronto per l'ingresso!
+                        </div>
+                        `}
+                    </div>
+                    ` : ''}
+                </article>
+                `;
+            }).join('');
+
+            // Draw procedural QR code on each canvas element
+            walletPasses.forEach(pass => {
+                drawDynamicQrCode(`qr-canvas-${pass.code}`, `${pass.code}-${qrDynamicSeedToken}`, pass.status === 'USATO');
+            });
+        }
+
+        function drawDynamicQrCode(canvasId, seedString, isDimmed) {
+            const canvas = document.getElementById(canvasId);
+            if (!canvas) return;
+            const ctx = canvas.getContext('2d');
+            const size = canvas.width;
+            const modules = 17;
+            const cell = size / modules;
+
+            ctx.fillStyle = '#FFFFFF';
+            ctx.fillRect(0, 0, size, size);
+
+            let hash = 2166136261;
+            for (let i = 0; i < seedString.length; i++) {
+                hash ^= seedString.charCodeAt(i);
+                hash = Math.imul(hash, 16777619);
+            }
+
+            ctx.fillStyle = isDimmed ? '#94A3B8' : '#06070B';
+
+            for (let r = 0; r < modules; r++) {
+                for (let c = 0; c < modules; c++) {
+                    const topLeft = r < 5 && c < 5;
+                    const topRight = r < 5 && c >= modules - 5;
+                    const bottomLeft = r >= modules - 5 && c < 5;
+
+                    if (topLeft || topRight || bottomLeft) {
+                        const lr = r < 5 ? r : r - (modules - 5);
+                        const lc = c < 5 ? c : c - (modules - 5);
+                        const isFrame = lr === 0 || lr === 4 || lc === 0 || lc === 4;
+                        const isDot = lr === 2 && lc === 2;
+                        if (isFrame || isDot) {
+                            ctx.fillRect(c * cell + 0.5, r * cell + 0.5, cell - 1, cell - 1);
+                        }
+                    } else {
+                        const val = Math.abs(Math.sin(hash + r * 29 + c * 13));
+                        if (val > 0.46) {
+                            ctx.fillRect(c * cell + 0.5, r * cell + 0.5, cell - 1, cell - 1);
+                        }
+                    }
+                }
+            }
+        }
+
+        function simulateFriendSharePayment(passIndex) {
+            const pass = walletPasses[passIndex];
+            if (!pass || !pass.isVipTable) return;
+
+            if (pass.paidShares < pass.totalShares) {
+                pass.paidShares += 1;
+                if (pass.paidShares >= pass.totalShares) {
+                    pass.status = 'VALIDO';
+                    playGateBeep(true);
+                    showToast(`Tavolo ${pass.code} sbloccato al 100%! Ora è VALIDO per l'ingresso.`, 'ice');
+                } else {
+                    showToast(`Quota amico registrata (${pass.paidShares}/${pass.totalShares} pagate).`, 'electric');
+                }
+                renderWalletPasses();
+            }
+        }
+
+        // 30-Second Anti-Fraud QR Renewal Interval
+        setInterval(() => {
+            qrSecondsRemaining -= 1;
+            if (qrSecondsRemaining <= 0) {
+                qrSecondsRemaining = 30;
+                qrDynamicSeedToken += 1;
+                if (!document.getElementById('view-pass').classList.contains('hidden')) {
+                    renderWalletPasses();
+                }
+            }
+            const timerLabel = document.getElementById('qrTimerLabel');
+            const timerProgress = document.getElementById('qrTimerProgress');
+            if (timerLabel && timerProgress) {
+                timerLabel.textContent = `${qrSecondsRemaining}s`;
+                timerProgress.style.width = `${(qrSecondsRemaining / 30) * 100}%`;
+            }
+        }, 1000);
+
+        // ---------------------------------------------------------------------
+        // 8. TAB 3: AREA PR DASHBOARD
+        // ---------------------------------------------------------------------
+        function renderPrDashboard() {
+            document.getElementById('kpiPrGuests').textContent = prStats.guestsCount;
+            document.getElementById('kpiPrTables').textContent = prStats.tablesCount;
+            document.getElementById('kpiPrEarnings').textContent = `€ ${prStats.totalEarnings.toFixed(2).replace('.', ',')}`;
+
+            const tbody = document.getElementById('prConversionsTable');
+            tbody.innerHTML = prStats.conversions.map(item => `
+                <tr class="hover:bg-white/[0.03] transition">
+                    <td class="py-3.5 pr-4 font-bold text-white">${item.client}</td>
+                    <td class="py-3.5 px-4 text-slate-300">${item.event}</td>
+                    <td class="py-3.5 px-4">
+                        <span class="px-2.5 py-0.5 rounded-md font-mono text-[11px] font-bold ${item.type === 'Tavolo VIP' ? 'bg-electric/20 text-electric' : 'bg-ice/15 text-ice'}">
+                            ${item.type}
+                        </span>
+                    </td>
+                    <td class="py-3.5 px-4 font-mono text-xs text-slate-400">${item.date}</td>
+                    <td class="py-3.5 pl-4 text-right font-mono font-bold text-emerald-400">+€ ${item.commission.toFixed(2).replace('.', ',')}</td>
+                </tr>
+            `).join('');
+        }
+
+        function copyPrCode() {
+            const tempInput = document.createElement('input');
+            tempInput.value = 'MARCO10';
+            document.body.appendChild(tempInput);
+            tempInput.select();
+            document.execCommand('copy');
+            document.body.removeChild(tempInput);
+            showToast('Codice referral MARCO10 copiato negli appunti!', 'ice');
+        }
+
+        // ---------------------------------------------------------------------
+        // 9. TAB 4: LOCALE & GATE SCANNER QR + CREATE EVENT
+        // ---------------------------------------------------------------------
+        function populateScannerDropdown() {
+            const select = document.getElementById('scannerPassSelect');
+            select.innerHTML = walletPasses.map(p =>
+                `<option value="${p.code}">${p.code} — ${p.guestName} [${p.status}]</option>`
+            ).join('');
+            syncManualCodeFromSelect();
+        }
+
+        function syncManualCodeFromSelect() {
+            const val = document.getElementById('scannerPassSelect').value;
+            document.getElementById('scannerManualCode').value = val;
+        }
+
+        function scanQrPass() {
+            const manualVal = document.getElementById('scannerManualCode').value.trim().toUpperCase();
+            const selectVal = document.getElementById('scannerPassSelect').value;
+            const targetCode = manualVal || selectVal;
+
+            const pass = walletPasses.find(p => p.code.toUpperCase() === targetCode);
+
+            const viewport = document.getElementById('scannerViewport');
+            const centerIcon = document.getElementById('scannerCenterIcon');
+            const statusHint = document.getElementById('scannerStatusHint');
+            const outcomeBox = document.getElementById('scanOutcomeBox');
+            const iconWrap = document.getElementById('scanOutcomeIconWrap');
+            const outcomeIcon = document.getElementById('scanOutcomeIcon');
+            const outcomeTitle = document.getElementById('scanOutcomeTitle');
+            const outcomeDetails = document.getElementById('scanOutcomeDetails');
+
+            outcomeBox.classList.remove('hidden');
+
+            if (!pass) {
+                playGateBeep(false);
+                viewport.className = 'relative h-60 rounded-2xl bg-red-950/40 border-2 border-red-500 flex flex-col items-center justify-center p-6 overflow-hidden transition-all duration-300';
+                centerIcon.className = 'ph-fill ph-warning-circle text-6xl text-red-400';
+                statusHint.textContent = 'CODICE NON RICONOSCIUTO DAL SISTEMA';
+
+                outcomeBox.className = 'rounded-2xl p-5 border-2 border-red-500 bg-red-500/15 text-red-200 transition-all';
+                iconWrap.className = 'w-12 h-12 rounded-xl bg-red-500/20 flex items-center justify-center shrink-0 text-red-400';
+                outcomeIcon.className = 'ph-fill ph-prohibit text-3xl';
+                outcomeTitle.textContent = 'BLOCCATO: CODICE INESISTENTE';
+                outcomeDetails.textContent = `Nessun pass trovato con il codice "${targetCode}". Verifica il biglietto del cliente.`;
+                return;
+            }
+
+            if (pass.status === 'USATO') {
+                playGateBeep(false);
+                viewport.className = 'relative h-60 rounded-2xl bg-red-950/40 border-2 border-red-500 flex flex-col items-center justify-center p-6 overflow-hidden transition-all duration-300';
+                centerIcon.className = 'ph-fill ph-x-circle text-6xl text-red-400';
+                statusHint.textContent = 'ALLARME ANTI-FRODE: DOPPIO TENTATIVO';
+
+                outcomeBox.className = 'rounded-2xl p-5 border-2 border-red-500 bg-red-500/15 text-red-200 transition-all';
+                iconWrap.className = 'w-12 h-12 rounded-xl bg-red-500/20 flex items-center justify-center shrink-0 text-red-400';
+                outcomeIcon.className = 'ph-fill ph-shield-warning text-3xl';
+                outcomeTitle.textContent = 'BLOCCATO: PASS GIÀ UTILIZZATO';
+                outcomeDetails.textContent = `Il pass ${pass.code} (${pass.guestName}) è già stato validato all'ingresso in precedenza.`;
+                return;
+            }
+
+            if (pass.status === 'IN ATTESA QUOTE TAVOLO') {
+                playGateBeep(false);
+                viewport.className = 'relative h-60 rounded-2xl bg-amber-950/40 border-2 border-amber-500 flex flex-col items-center justify-center p-6 overflow-hidden transition-all duration-300';
+                centerIcon.className = 'ph-fill ph-clock-countdown text-6xl text-amber-400';
+                statusHint.textContent = 'SPLIT PAYMENT INCOMPLETO';
+
+                outcomeBox.className = 'rounded-2xl p-5 border-2 border-amber-500 bg-amber-500/15 text-amber-200 transition-all';
+                iconWrap.className = 'w-12 h-12 rounded-xl bg-amber-500/20 flex items-center justify-center shrink-0 text-amber-400';
+                outcomeIcon.className = 'ph-fill ph-coins text-3xl';
+                outcomeTitle.textContent = `TAVOLO NON SALDATO (${pass.paidShares}/${pass.totalShares})`;
+                outcomeDetails.textContent = `Mancano ancora ${pass.totalShares - pass.paidShares} quote da pagare in "I Miei Pass" prima di autorizzare l'accesso al tavolo.`;
+                return;
+            }
+
+            // VALID ACCESS GRANTED
+            pass.status = 'USATO';
+            playGateBeep(true);
+
+            viewport.className = 'relative h-60 rounded-2xl bg-emerald-950/40 border-2 border-emerald-400 flex flex-col items-center justify-center p-6 overflow-hidden transition-all duration-300';
+            centerIcon.className = 'ph-fill ph-check-circle text-6xl text-emerald-400';
+            statusHint.textContent = 'QR VALIDATO • INGRESSO AUTORIZZATO';
+
+            outcomeBox.className = 'rounded-2xl p-5 border-2 border-emerald-400 bg-emerald-500/15 text-emerald-100 transition-all';
+            iconWrap.className = 'w-12 h-12 rounded-xl bg-emerald-500/20 flex items-center justify-center shrink-0 text-emerald-400';
+            outcomeIcon.className = 'ph-fill ph-seal-check text-3xl';
+            outcomeTitle.textContent = 'ACCESSO CONSENTITO';
+            outcomeDetails.textContent = `${pass.guestName} • ${pass.type} — ${pass.eventTitle}. Pass marcato come USATO.`;
+
+            populateScannerDropdown();
+        }
+
+        function handleCreateNewEvent(e) {
+            e.preventDefault();
+            const title = document.getElementById('newEvtTitle').value.trim();
+            const city = document.getElementById('newEvtCity').value;
+            const genre = document.getElementById('newEvtGenre').value;
+            const date = document.getElementById('newEvtDate').value.trim();
+            const dj = document.getElementById('newEvtDj').value.trim();
+            const listPrice = parseInt(document.getElementById('newEvtListPrice').value, 10) || 20;
+            const tablePrice = parseInt(document.getElementById('newEvtTablePrice').value, 10) || 350;
+
+            eventsCatalog.unshift({
+                id: `evt-${Date.now()}`,
+                title,
+                city,
+                date,
+                genre,
+                dj,
+                listPrice,
+                tablePrice,
+                gradient: 'from-purple-900 via-slate-900 to-cyan-950',
+                image: 'https://images.unsplash.com/photo-1492684223066-81342ee5ff30?auto=format&fit=crop&w=900&q=80'
+            });
+
+            e.target.reset();
+            showToast(`Serata "${title}" pubblicata con successo!`, 'ice');
+            resetAllFilters();
+            switchMainTab('esplora');
+        }
+
+        // ---------------------------------------------------------------------
+        // 10. TOAST NOTIFICATIONS
+        // ---------------------------------------------------------------------
+        function showToast(message, variant = 'ice') {
+            const container = document.getElementById('toastContainer');
+            const toast = document.createElement('div');
+            const borderAccent = variant === 'electric' ? 'border-electric/60' : 'border-ice/60';
+            const iconColor = variant === 'electric' ? 'text-electric' : 'text-ice';
+
+            toast.className = `pointer-events-auto glass-panel border ${borderAccent} rounded-2xl p-4 shadow-2xl flex items-center gap-3 text-xs sm:text-sm font-medium text-white transition-all duration-300`;
+            toast.innerHTML = `
+                <i class="ph-fill ph-check-circle text-xl ${iconColor} shrink-0"></i>
+                <span>${message}</span>
+            `;
+
+            container.appendChild(toast);
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                toast.style.transform = 'translateY(10px)';
+                setTimeout(() => toast.remove(), 300);
+            }, 3400);
+        }
+
+        // ---------------------------------------------------------------------
+        // INITIALIZE APP ON LOAD
+        // ---------------------------------------------------------------------
+        renderEventsGrid();
+        updateWalletBadge();
+    </script>
+</body>
+</html>
