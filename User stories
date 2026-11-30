@@ -1,0 +1,18 @@
+# User Stories - HypeList
+
+Lato Cliente
+- US-01: Come cliente, voglio filtrare le serate per citta e genere musicale, cosi trovo subito una festa che mi piace.
+- US-02: Come cliente, voglio inserire il codice di un PR quando prenoto, cosi pago meno l'ingresso.
+- US-03: Come cliente che organizza la serata, voglio dividere il costo del tavolo con i miei amici direttamente sul sito, cosi non devo anticipare tutti i soldi io.
+- US-04: Come cliente, voglio vedere chi tra i miei amici ha gia pagato la sua quota del tavolo, cosi so quando la prenotazione e confermata.
+- US-05: Come cliente all'ingresso, voglio mostrare un QR Code sicuro dal mio telefono, cosi salto la fila.
+
+Lato PR
+- US-06: Come PR, voglio copiare il mio codice sconto con un clic, cosi posso mandarlo subito su WhatsApp o Instagram.
+- US-07: Come PR, voglio vedere una lista aggiornata di chi usa il mio codice, cosi controllo quante persone ho portato.
+- US-08: Come PR, voglio vedere in automatico quanti soldi ho guadagnato (5 euro a ingresso e 10% sui tavoli), cosi non devo fare i conti a mano.
+
+Lato Locale
+- US-09: Come addetto all'ingresso, voglio scansionare il QR Code del cliente, cosi capisco subito se il biglietto e valido.
+- US-10: Come addetto all'ingresso, voglio poter scrivere il codice del biglietto a mano, cosi faccio entrare il cliente anche se ha lo schermo del telefono rotto.
+- US-11: Come gestore del locale, voglio compilare un modulo semplice per aggiungere una serata, cosi appare subito sul sito.
